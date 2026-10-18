@@ -2,7 +2,6 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { detectArbs } from "./arb/detector";
 import { matchFixtures } from "./odds/matcher";
 import { normalizeOdds } from "./odds/normalizer";
-import { generateMockOdds } from "./odds/providers/mock-provider.server";
 import { fetchTheOddsApi } from "./odds/providers/theoddsapi-provider.server";
 import { fetchAllAfricanOddsAsRaw } from "./odds/scrapers";
 import { notify, notifySubscribers } from "./notifications.server";
@@ -28,7 +27,7 @@ export interface PollResult {
  */
 export async function runPollCycle(): Promise<PollResult> {
   const started = Date.now();
-  const providers: string[] = ["mock"];
+  const providers: string[] = [];
   let arbsDetected = 0;
   let errorMsg: string | undefined;
 
@@ -41,14 +40,9 @@ export async function runPollCycle(): Promise<PollResult> {
     const expirySeconds = Number(process.env.ARB_EXPIRY_SECONDS ?? 90);
 
     const hasRealKey = !!(process.env.THEODDSAPI_KEY || process.env.ODDS_API_KEY);
-    const includeMock = false; // Production stability must never be inferred from synthetic quotes.
     const disableScrapers = process.env.DISABLE_AFRICAN_SCRAPERS === "true";
     const tasks: Promise<RawOdds[]>[] = [];
     const providerOrder: string[] = [];
-    if (includeMock) {
-      providerOrder.push("mock");
-      tasks.push(Promise.resolve(generateMockOdds()));
-    }
     if (hasRealKey) {
       providerOrder.push("theoddsapi");
       tasks.push(fetchTheOddsApi());

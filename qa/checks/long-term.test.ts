@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { expiryNotice, isLongTermQuote, stabilityCandidate } from "../../src/lib/arb/long-term";
+import { expiryNotice, isLongTermQuote, stabilityCandidate, MIN_STABILITY_MS, MAX_OBSERVATION_GAP_MS } from "../../src/lib/arb/long-term";
 import type { NormalizedOdds } from "../../src/lib/odds/types";
 
 const now = Date.parse("2026-10-17T02:45:00Z");
 const q: NormalizedOdds = { bookmaker: "betpawa", eventKey: "match", sport: "football", homeTeam: "A", awayTeam: "B", marketType: "h2h", eventDate: new Date(now + 3600000).toISOString(), fetchedAt: now, outcomes: [{ name: "A", price: 2.1 }] };
 describe("long-term scan rules", () => {
+  test("requires 60 seconds of stability with observation gaps no longer than 30 seconds", () => {
+    expect(MIN_STABILITY_MS).toBe(60000);
+    expect(MAX_OBSERVATION_GAP_MS).toBe(30000);
+  });
   test("requires kickoff at least one hour away", () => {
     expect(isLongTermQuote(q, now)).toBe(true);
     expect(isLongTermQuote({ ...q, eventDate: new Date(now + 3599999).toISOString() }, now)).toBe(false);
