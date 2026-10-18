@@ -8,6 +8,13 @@
       "when": 1791339919893,
       "tag": "0000_multi_user_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792294610166,
+      "tag": "0001_long_term_arb_observations",
+      "breakpoints": true
     }
   ]
 }
