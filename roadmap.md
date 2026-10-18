@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Restrict opportunities to confirmed 60-second edges with kickoff at least one hour away
+- [x] Include estimated expiry seconds in Telegram and test eligibility/timing
+
 - [x] Restore reliable live arb refresh and synchronized countdowns
 - [x] Render rolling hourly potential and recorded settlement profits with freshness indicators
 - [x] Verify live dashboard and financial calculations

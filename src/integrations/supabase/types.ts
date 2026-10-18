@@ -68,6 +68,30 @@ export type Database = {
         }
         Relationships: []
       }
+      arb_stability_observations: {
+        Row: {
+          dedup_key: string
+          first_seen: string
+          last_seen: string
+          quote_at: string
+          signature: string
+        }
+        Insert: {
+          dedup_key: string
+          first_seen: string
+          last_seen: string
+          quote_at: string
+          signature: string
+        }
+        Update: {
+          dedup_key?: string
+          first_seen?: string
+          last_seen?: string
+          quote_at?: string
+          signature?: string
+        }
+        Relationships: []
+      }
       arbs: {
         Row: {
           book_margin_pct: number
@@ -651,6 +675,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirm_long_term_arbs: {
+        Args: { candidates: Json; observed_at: string }
+        Returns: {
+          dedup_key: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
