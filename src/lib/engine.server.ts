@@ -7,6 +7,7 @@ import { fetchTheOddsApi } from "./odds/providers/theoddsapi-provider.server";
 import { fetchAllAfricanOddsAsRaw } from "./odds/scrapers";
 import { notify, notifySubscribers } from "./notifications.server";
 import { matchPageUrl } from "./arb/bookmaker-links";
+import { isLongTermQuote, stabilityCandidate } from "./arb/long-term";
 
 import type { MasterFixture, RawOdds } from "./odds/types";
 
@@ -40,7 +41,7 @@ export async function runPollCycle(): Promise<PollResult> {
     const expirySeconds = Number(process.env.ARB_EXPIRY_SECONDS ?? 90);
 
     const hasRealKey = !!(process.env.THEODDSAPI_KEY || process.env.ODDS_API_KEY);
-    const includeMock = process.env.INCLUDE_MOCK_ODDS === "true" || !hasRealKey;
+    const includeMock = false; // Production stability must never be inferred from synthetic quotes.
     const disableScrapers = process.env.DISABLE_AFRICAN_SCRAPERS === "true";
     const tasks: Promise<RawOdds[]>[] = [];
     const providerOrder: string[] = [];
@@ -74,14 +75,9 @@ export async function runPollCycle(): Promise<PollResult> {
 
     const normalized = raw.map(normalizeOdds);
 
-    // Keep upcoming events plus a short in-play window: 22bet only exposes its
-    // live feed, and in-play prices are still actionable for a manual placer.
-    // Anything older than the window is treated as finished.
+    // Long-term mode: fresh pre-match quotes, kickoff at least one hour away.
     const nowMs = Date.now();
-    const inPlayWindowMs = Number(process.env.IN_PLAY_WINDOW_MINUTES ?? 120) * 60 * 1000;
-    const upcoming = normalized.filter(
-      (n) => new Date(n.eventDate).getTime() > nowMs - inPlayWindowMs,
-    );
+    const upcoming = normalized.filter((n) => isLongTermQuote(n, nowMs));
 
     // Dedupe per (bookmaker, event, market, outcome) — keep latest fetch.
     const dedupMap = new Map<string, typeof upcoming[number]>();
@@ -132,7 +128,18 @@ export async function runPollCycle(): Promise<PollResult> {
       .eq("is_completed", false);
 
     const groups = matchFixtures(deduped, fixtures);
-    const arbs = detectArbs(groups, totalInvestment);
+    const candidates = detectArbs(groups, totalInvestment);
+    const observedAt = Date.now();
+    const observations = candidates.flatMap(a => {
+      const candidate = stabilityCandidate(a, groups.get(a.dedupKey) ?? [], observedAt);
+      return candidate ? [candidate] : [];
+    });
+    const { data: confirmed, error: stabilityError } = await supabaseAdmin.rpc("confirm_long_term_arbs", {
+      candidates: observations, observed_at: new Date(observedAt).toISOString(),
+    });
+    if (stabilityError) throw new Error("Long-term stability verification unavailable");
+    const confirmedKeys = new Set((confirmed ?? []).map(r => r.dedup_key));
+    const arbs = candidates.filter(a => a.tier === "sure" && confirmedKeys.has(a.dedupKey));
     arbsDetected = arbs.length;
 
     for (const a of arbs) {
@@ -244,7 +251,7 @@ export async function runPollCycle(): Promise<PollResult> {
         onConflict: "dedup_key",
         ignoreDuplicates: false,
       });
-      if (error) console.error("[engine] arb upsert failed", error);
+      if (error) throw new Error("Verified opportunity storage failed");
       // Guard against reviving acknowledged rows by re-setting the flag only
       // for rows we just refreshed (Postgres upsert overwrites is_acknowledged
       // back to false, so we don't need extra work — but the pg_cron sweep
@@ -260,6 +267,7 @@ export async function runPollCycle(): Promise<PollResult> {
         const minEdge = Number((rs as { notify_min_edge_pct?: number } | null)?.notify_min_edge_pct ?? 2);
         if (enabled) {
           for (const a of arbs) {
+            if (ackedSet.has(a.dedupKey)) continue;
             // Real edge, not the inverse-sum: 99.1% book => 0.9% edge. Only
             // true sure bets are worth an alert; value plays stay on-screen.
             const edgePct = 100 - a.totalArbPercent;
@@ -279,17 +287,19 @@ export async function runPollCycle(): Promise<PollResult> {
                 `Market: ${a.marketType}`,
                 `Arb: ${a.totalArbPercent.toFixed(2)}% (edge +${edgePct.toFixed(2)}%)`,
                 `Total stake: ${Math.round(a.requiredTotalStake).toLocaleString()}`,
+                "Edge confirmed for at least 60 seconds; kickoff at least one hour away.",
                 "",
                 ...legs,
                 "",
                 "_Place both legs manually — links open the match page, not a prefilled slip._",
               ].join("\n");
-            await notifySubscribers(edgePct, alertTitle, alertBody);
+            await notifySubscribers(edgePct, alertTitle, alertBody, expires.toISOString());
             await notify({
               kind: "arb_detected",
               title: alertTitle,
               body: alertBody,
-              payload: { dedupKey: a.dedupKey, edgePct, outcomes: a.outcomes },
+              expiresAt: expires.toISOString(),
+              payload: { dedupKey: a.dedupKey, edgePct, outcomes: a.outcomes, expiresAt: expires.toISOString() },
             });
           }
         }

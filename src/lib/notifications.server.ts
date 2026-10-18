@@ -4,6 +4,7 @@
  * Always writes a row to public.notifications for the audit trail.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { expiryNotice } from "./arb/long-term";
 
 const DEFAULT_CHAT_ID = "7168775421";
 
@@ -13,12 +14,14 @@ export interface NotifyInput {
   body?: string;
   payload?: Record<string, unknown>;
   chatId?: string;
+  expiresAt?: string;
 }
 
-export async function notify({ kind, title, body, payload = {}, chatId }: NotifyInput) {
+export async function notify({ kind, title, body, payload = {}, chatId, expiresAt }: NotifyInput) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const target = chatId || process.env.TELEGRAM_CHAT_ID || DEFAULT_CHAT_ID;
-  const text = `*${title ?? kind}*\n${body ?? ""}`.trim();
+  const timedBody = expiresAt ? `${body ?? ""}\n\n${expiryNotice(expiresAt, Date.now())}` : body;
+  const text = `*${title ?? kind}*\n${timedBody ?? ""}`.trim();
 
   let status: "sent" | "failed" | "skipped" = "skipped";
   let error: string | null = null;
@@ -49,7 +52,7 @@ export async function notify({ kind, title, body, payload = {}, chatId }: Notify
       channel: "telegram",
       kind,
       title: title ?? kind,
-      body: body ?? null,
+      body: timedBody ?? null,
       payload: payload as never,
       status,
       error,
@@ -64,7 +67,7 @@ export async function notify({ kind, title, body, payload = {}, chatId }: Notify
  * Fan a sure-bet alert out to every user who connected their own Telegram bot.
  * Each user's bot token is used only to message that user's chat.
  */
-export async function notifySubscribers(edgePct: number, title: string, body: string) {
+export async function notifySubscribers(edgePct: number, title: string, body: string, expiresAt?: string) {
   const { data, error } = await (supabaseAdmin as any)
     .from("user_alert_settings")
     .select("user_id, telegram_bot_token, telegram_chat_id, min_edge_pct")
@@ -72,11 +75,14 @@ export async function notifySubscribers(edgePct: number, title: string, body: st
     .not("telegram_bot_token", "is", null)
     .not("telegram_chat_id", "is", null);
   if (error) { console.error("[notify] subscribers load failed", error); return; }
-  const text = `*${title}*\n${body}`.trim();
+  const subscribers = (data ?? []).filter((s: any) => edgePct >= Number(s.min_edge_pct ?? 0));
+  for (let offset = 0; offset < subscribers.length; offset += 6) {
   await Promise.allSettled(
-    (data ?? [])
-      .filter((s: any) => edgePct >= Number(s.min_edge_pct ?? 0))
+    subscribers.slice(offset, offset + 6)
       .map(async (s: any) => {
+        if (expiresAt && Date.parse(expiresAt) <= Date.now()) return;
+        const timedBody = expiresAt ? `${body}\n\n${expiryNotice(expiresAt, Date.now())}` : body;
+        const text = `*${title}*\n${timedBody}`.trim();
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 8000);
         try {
@@ -96,4 +102,5 @@ export async function notifySubscribers(edgePct: number, title: string, body: st
         } finally { clearTimeout(t); }
       }),
   );
+  }
 }
