@@ -8,14 +8,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { describeNetworkError } from "@/lib/net";
+import { PhoneAlerts } from "@/components/PhoneAlerts";
 
 export const Route = createFileRoute("/_protected/setup")({
   head: () => ({
     meta: [
-      { title: "Telegram alert setup — LockEdge" },
-      { name: "description", content: "Connect your own Telegram bot to receive sure-bet alerts in real time." },
-      { property: "og:title", content: "Telegram alert setup — LockEdge" },
-      { property: "og:description", content: "Connect your own Telegram bot to receive sure-bet alerts in real time." },
+      { title: "Phone & Telegram alert setup — LockEdge" },
+      { name: "description", content: "Enable phone notifications and your own Telegram bot for sure bets and optional value estimates." },
+      { property: "og:title", content: "Phone & Telegram alert setup — LockEdge" },
+      { property: "og:description", content: "Enable phone notifications and your own Telegram bot for sure bets and optional value estimates." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -31,6 +32,8 @@ function SetupPage() {
   const [chatId, setChatId] = useState("");
   const [minEdge, setMinEdge] = useState(1);
   const [enabled, setEnabled] = useState(true);
+  const [valueEnabled, setValueEnabled] = useState(false);
+  const [minValueEdge, setMinValueEdge] = useState(3);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [hasSaved, setHasSaved] = useState(false);
@@ -43,10 +46,13 @@ function SetupPage() {
       setChatId(data.telegram_chat_id ?? "");
       setMinEdge(Number(data.min_edge_pct ?? 1));
       setEnabled(!!data.enabled);
+      setValueEnabled(!!data.value_enabled);
+      setMinValueEdge(Number(data.min_value_edge ?? 3));
     });
   }, []);
 
   const save = async () => {
+    if (!Number.isFinite(minValueEdge) || minValueEdge < 2 || minValueEdge > 20 || !Number.isFinite(minEdge) || minEdge < 0) { toast.error("Enter valid edge thresholds. Value edge must be between 2% and 20%."); return; }
     if (!/^\d+:[\w-]{30,}$/.test(token.trim())) { toast.error("That doesn't look like a bot token from @BotFather."); return; }
     if (!/^-?\d+$/.test(chatId.trim())) { toast.error("Chat id must be a number."); return; }
     setSaving(true);
@@ -57,6 +63,8 @@ function SetupPage() {
       telegram_chat_id: chatId.trim(),
       min_edge_pct: minEdge,
       enabled,
+      value_enabled: valueEnabled,
+      min_value_edge: minValueEdge,
       setup_completed_at: new Date().toISOString(),
     }, { onConflict: "user_id" });
     setSaving(false);
@@ -91,8 +99,10 @@ function SetupPage() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-8">
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Set up your real-time alerts</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Every true sure bet the scanner finds is sent to your own Telegram bot within seconds. Placement is always manual.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Enable phone notifications with Telegram as a backup. Value-bet alerts are optional and can lose money. Placement is always manual.</p>
       </div>
+
+      <PhoneAlerts />
 
       <ol className="grid gap-3 sm:grid-cols-2">
         {steps.map((s, i) => (
@@ -122,6 +132,8 @@ function SetupPage() {
         <label className="flex items-center gap-3 text-sm">
           <Switch checked={enabled} onCheckedChange={setEnabled} /> Send alerts
         </label>
+        <label className="flex items-center gap-3 text-sm"><Switch checked={valueEnabled} onCheckedChange={setValueEnabled} /> Also send value estimates on Telegram — not sure bets</label>
+        <div className="space-y-1"><Label htmlFor="telegram-value-edge">Minimum Telegram value edge (%)</Label><Input id="telegram-value-edge" type="number" min={2} max={20} step={0.5} value={minValueEdge} onChange={e => setMinValueEdge(Number(e.target.value))} /></div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={test} disabled={testing || !token || !chatId}>{testing ? "Sending…" : "Send test"}</Button>
           <Button onClick={save} disabled={saving}><Check className="mr-1 h-4 w-4" />{saving ? "Saving…" : "Save"}</Button>

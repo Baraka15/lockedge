@@ -10,6 +10,7 @@ import { ProfitGapTracker } from "@/components/ProfitGapTracker";
 import { AccountSafetyPanel } from "@/components/AccountSafetyPanel";
 import { PinSettingsCard } from "@/components/PinSettingsCard";
 import { ExecutionLog } from "@/components/ExecutionLog";
+import { ValueFeed } from "@/components/ValueFeed";
 import { useLiveArbs } from "@/hooks/useLiveArbs";
 import { useHourlyMetrics } from "@/hooks/useHourlyMetrics";
 import { countdownLabel, secondsUntil } from "@/lib/arb/live-metrics";
@@ -160,7 +161,7 @@ function Dashboard() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/setup">Telegram alerts</Link>
+              <Link to="/setup">Phone & Telegram alerts</Link>
             </Button>
             <Button asChild variant="outline" size="sm">
               <Link to="/agent">
@@ -260,6 +261,8 @@ function Dashboard() {
             arbs.map((arb) => <ArbCard key={arb.id} arb={arb} now={now} onAcknowledge={acknowledgeArb} />)
           )}
         </section>
+
+        <ValueFeed now={now} />
 
         <section className="mt-10">
           <div className="mb-3 flex items-baseline justify-between">

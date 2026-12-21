@@ -13,3 +13,8 @@
 - [x] Render as primary external deploy target: `render.yaml`, DEPLOY_RENDER.md, node-server build target, `npm run start`
 - [x] Verify build stays deployable for both targets
 - [ ] Actual move waits until the user connects their own Supabase project
+
+- [ ] Add conservative fair-market value detection with durable two-minute persistence
+- [ ] Add separate live value feed and manual price verification
+- [ ] Add installable phone app metadata and opt-in Firebase push with Telegram preserved
+- [ ] Verify rules, security and UI; document Render deployment requirements

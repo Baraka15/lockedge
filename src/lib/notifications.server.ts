@@ -5,6 +5,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { expiryNotice } from "./arb/long-term";
+import { claimAlert } from "./phone/push.server";
 
 const DEFAULT_CHAT_ID = "7168775421";
 
@@ -15,6 +16,26 @@ export interface NotifyInput {
   payload?: Record<string, unknown>;
   chatId?: string;
   expiresAt?: string;
+}
+
+/** Explicitly opted-in value estimates, never mislabelled as sure bets. */
+export async function notifyValueSubscribers(edge: number, title: string, body: string, expiresAt: string, key: string) {
+  const { data, error } = await (supabaseAdmin as any).from('user_alert_settings')
+    .select('user_id,telegram_bot_token,telegram_chat_id,min_value_edge')
+    .eq('enabled',true).eq('value_enabled',true)
+    .not('telegram_bot_token','is',null).not('telegram_chat_id','is',null);
+  if (error) return;
+  const recipients = (data ?? []).filter((s: any) => edge >= Number(s.min_value_edge ?? 3));
+  for (let i=0; i<recipients.length; i+=6) await Promise.allSettled(recipients.slice(i,i+6).map(async (s: any) => {
+    if (Date.parse(expiresAt)<=Date.now() || !await claimAlert(JSON.stringify(['telegram-value',s.user_id,key]))) return;
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${s.telegram_bot_token}/sendMessage`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:AbortSignal.timeout(8000),
+        body:JSON.stringify({chat_id:s.telegram_chat_id,text:`${title}\n${body}\n\n${expiryNotice(expiresAt,Date.now())}`,disable_web_page_preview:true}),
+      });
+      await (supabaseAdmin as any).from('user_alert_settings').update(res.ok ? {last_sent_at:new Date().toISOString(),last_error:null} : {last_error:`Value alert delivery failed (${res.status})`}).eq('user_id',s.user_id);
+    } catch { console.error('[notify] value delivery unavailable'); }
+  }));
 }
 
 export async function notify({ kind, title, body, payload = {}, chatId, expiresAt }: NotifyInput) {

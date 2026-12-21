@@ -150,3 +150,54 @@ and it never automates bookmaker sites.
 - Deploying to Vercel instead? See `DEPLOY_VERCEL.md`. Same environment
   variables; the same scheduler caveat applies, and Vercel additionally cannot
   host any persistent process at all.
+
+## 9. Value finder + phone push (new additive deployment)
+
+The separate value feed does not replace sure bets. It uses leave-one-bookmaker-out
+median no-margin probabilities from at least two other complete H2H markets,
+requires at least two minutes of exact-price observations with no gap over 30s,
+and excludes disagreement, stale quotes and implausibly large price outliers.
+The 30-second countdown is quote freshness, not a guarantee of odds availability.
+It is not a trained predictive model, and neither returns nor opportunity volume
+are guaranteed. No automated bookmaker actions are included.
+
+The current hosted backend was unavailable while this upgrade was prepared.
+**The new schema is not applied there.** Apply `db/value-phone.sql` once to the
+actual database used by Render, after all existing project migrations. It is
+additive; do not re-run it if already applied. It contains private phone-device
+registration, value observation/storage and alert cooldown functions. Keep RLS
+and service-only function grants intact. Both the existing `supabase/migrations`
+and previously applied `drizzle/migrations` history must be accounted for when
+provisioning a fresh user-owned database; `supabase db push` alone does not apply
+files under `drizzle/migrations`. Never duplicate already-applied changes.
+
+Firebase messaging is connected in Lovable. On Render, set the following public
+build variables from your own Firebase web app and the connected configuration:
+
+- `VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_WEB_API_KEY`
+- `VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_PROJECT_ID`
+- `VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_APP_ID`
+- `VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_VAPID_KEY`
+
+Server push uses the connected messaging gateway. Configure `LOVABLE_API_KEY` and
+`FIREBASE_MESSAGING_API_KEY` only as private server environment variables using
+the linked connection's credentials. Do not copy service-account JSON into the
+app. This messaging integration requires the connection; the existing odds
+scanner and Telegram are otherwise unchanged. If those server credentials are
+unavailable on Render, phone delivery remains disabled, not silently rerouted.
+Redeploy after public environment changes.
+
+Use the HTTPS Render/custom-domain app in its own tab. Open **Phone & Telegram
+alerts** after sign-in. Android users can install from the browser menu. iPhone
+users need iOS 16.4+ and Safari → Share → Add to Home Screen, then enable alerts
+inside that installed app. Permission, network conditions and battery settings
+can delay delivery; Telegram is retained as backup. Value alerts are off until
+explicitly enabled, separately for phone and Telegram. Disabling all phone
+alerts deletes only the current user's registrations. A registered device cannot
+be reassigned to another account; disable it on the previous account first.
+
+No offline odds/app-shell caching is added. The messaging worker handles only
+notifications and opens your own dashboard on a tap. Repeated same-opportunity
+alerts are limited to one claim per recipient/channel per ten minutes; failed
+sends are visible as delivery errors and are not tight-loop retried. Quotes
+remain visible and update even when duplicate alerts are suppressed.

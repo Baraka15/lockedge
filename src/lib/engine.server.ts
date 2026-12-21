@@ -7,6 +7,9 @@ import { fetchAllAfricanOddsAsRaw } from "./odds/scrapers";
 import { notify, notifySubscribers } from "./notifications.server";
 import { matchPageUrl } from "./arb/bookmaker-links";
 import { isLongTermQuote, stabilityCandidate } from "./arb/long-term";
+import { scanValues, alertValues } from "./value/scanner.server";
+import type { ValueRow } from "./value/model";
+import { sendOpportunityPush } from "./phone/push.server";
 
 import type { MasterFixture, RawOdds } from "./odds/types";
 
@@ -122,6 +125,10 @@ export async function runPollCycle(): Promise<PollResult> {
       .eq("is_completed", false);
 
     const groups = matchFixtures(deduped, fixtures);
+    // Value estimates have separate qualification and persistence; a missing
+    // optional schema must never prevent the existing arb scan from running.
+    let valueRows: ValueRow[] = [];
+    try { valueRows = await scanValues(groups, Date.now()); } catch (e) { console.error("[value] scan unavailable", e); }
     const candidates = detectArbs(groups, totalInvestment);
     const observedAt = Date.now();
     const observations = candidates.flatMap(a => {
@@ -287,6 +294,7 @@ export async function runPollCycle(): Promise<PollResult> {
                 "",
                 "_Place both legs manually — links open the match page, not a prefilled slip._",
               ].join("\n");
+            await sendOpportunityPush({ kind: "sure", key: a.dedupKey, title: alertTitle, body: alertBody, edge: edgePct, expiresAt: expires.toISOString() });
             await notifySubscribers(edgePct, alertTitle, alertBody, expires.toISOString());
             await notify({
               kind: "arb_detected",
@@ -305,6 +313,7 @@ export async function runPollCycle(): Promise<PollResult> {
     }
 
     // Note: a pg_cron job ('arbs-cleanup-stale') prunes expired arbs and
+    await alertValues(valueRows);
     // anything older than 30min, so we keep recently-expired rows around
     // long enough for the Settlement tab to surface them.
   } catch (err) {
