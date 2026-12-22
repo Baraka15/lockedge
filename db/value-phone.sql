@@ -97,3 +97,17 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.register_phone_device(text,uuid,boolean,double precision) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.register_phone_device(text,uuid,boolean,double precision) TO service_role;
+-- Data-free private doorbell: one event per changed statement, not one per quote.
+CREATE OR REPLACE FUNCTION public.value_feed_doorbell()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+ IF EXISTS (SELECT 1 FROM new_rows) THEN
+  PERFORM realtime.send('{}'::jsonb,'changed','value-feed',true);
+ END IF;
+ RETURN NULL;
+END; $$;
+REVOKE ALL ON FUNCTION public.value_feed_doorbell() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER value_insert_doorbell AFTER INSERT ON public.value_opportunities REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.value_feed_doorbell();
+CREATE TRIGGER value_update_doorbell AFTER UPDATE ON public.value_opportunities REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.value_feed_doorbell();
+CREATE POLICY value_feed_members ON realtime.messages FOR SELECT TO authenticated USING (realtime.topic()='value-feed');
+CREATE INDEX alert_claim_age_idx ON public.alert_delivery_claims(claimed_at);

@@ -14,7 +14,9 @@
 - [x] Verify build stays deployable for both targets
 - [ ] Actual move waits until the user connects their own Supabase project
 
-- [ ] Add conservative fair-market value detection with durable two-minute persistence
-- [ ] Add separate live value feed and manual price verification
-- [ ] Add installable phone app metadata and opt-in Firebase push with Telegram preserved
-- [ ] Verify rules, security and UI; document Render deployment requirements
+- [x] Prepare conservative fair-market value detection and durable two-minute persistence SQL
+- [x] Add separate value feed and authenticated manual price verification
+- [x] Add installable app metadata and opt-in Firebase push with Telegram preserved
+- [x] Verify calculation rules, controlled UI replay and compilation; document Render activation
+- [ ] Apply value/phone schema — waits for a reachable current backend or confirmed Render backend
+- [ ] Redeploy Render and verify real sign-in, persistence and phone delivery — waits for schema activation and real phone registration

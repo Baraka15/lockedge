@@ -6,6 +6,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { expiryNotice } from "./arb/long-term";
 import { claimAlert } from "./phone/push.server";
+import { valueAlertsAllowed } from "./phone/eligibility";
 
 const DEFAULT_CHAT_ID = "7168775421";
 
@@ -20,12 +21,18 @@ export interface NotifyInput {
 
 /** Explicitly opted-in value estimates, never mislabelled as sure bets. */
 export async function notifyValueSubscribers(edge: number, title: string, body: string, expiresAt: string, key: string) {
-  const { data, error } = await (supabaseAdmin as any).from('user_alert_settings')
+  let cursor: string | undefined;
+  while (Date.parse(expiresAt)>Date.now()) {
+  let query = (supabaseAdmin as any).from('user_alert_settings')
     .select('user_id,telegram_bot_token,telegram_chat_id,min_value_edge')
     .eq('enabled',true).eq('value_enabled',true)
-    .not('telegram_bot_token','is',null).not('telegram_chat_id','is',null);
+    .not('telegram_bot_token','is',null).not('telegram_chat_id','is',null).order('user_id').limit(100);
+  if (cursor) query=query.gt('user_id',cursor);
+  const {data,error}=await query;
   if (error) return;
-  const recipients = (data ?? []).filter((s: any) => edge >= Number(s.min_value_edge ?? 3));
+  if (!data?.length) return;
+  cursor=data[data.length-1].user_id;
+  const recipients = (data ?? []).filter((s: any) => valueAlertsAllowed(edge, true, Number(s.min_value_edge ?? 3)));
   for (let i=0; i<recipients.length; i+=6) await Promise.allSettled(recipients.slice(i,i+6).map(async (s: any) => {
     if (Date.parse(expiresAt)<=Date.now() || !await claimAlert(JSON.stringify(['telegram-value',s.user_id,key]))) return;
     try {
@@ -34,8 +41,9 @@ export async function notifyValueSubscribers(edge: number, title: string, body: 
         body:JSON.stringify({chat_id:s.telegram_chat_id,text:`${title}\n${body}\n\n${expiryNotice(expiresAt,Date.now())}`,disable_web_page_preview:true}),
       });
       await (supabaseAdmin as any).from('user_alert_settings').update(res.ok ? {last_sent_at:new Date().toISOString(),last_error:null} : {last_error:`Value alert delivery failed (${res.status})`}).eq('user_id',s.user_id);
-    } catch { console.error('[notify] value delivery unavailable'); }
+    } catch { console.error('[notify] value delivery unavailable'); await (supabaseAdmin as any).from('user_alert_settings').update({last_error:'Value alert delivery could not reach Telegram.'}).eq('user_id',s.user_id); }
   }));
+  }
 }
 
 export async function notify({ kind, title, body, payload = {}, chatId, expiresAt }: NotifyInput) {
