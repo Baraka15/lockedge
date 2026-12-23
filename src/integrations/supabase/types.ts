@@ -21,16 +21,17 @@ export type Database = {
           created_by: string | null
           executed_at: string | null
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           status: string
         }
+        ComputedFields: never
         Insert: {
           command: string
           created_at?: string
           created_by?: string | null
           executed_at?: string | null
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           status?: string
         }
         Update: {
@@ -39,7 +40,7 @@ export type Database = {
           created_by?: string | null
           executed_at?: string | null
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           status?: string
         }
         Relationships: []
@@ -48,21 +49,22 @@ export type Database = {
         Row: {
           agent_id: string
           last_heartbeat: string
-          metadata: Json
+          metadata: NonNullable<Json>
           status: string
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           agent_id?: string
           last_heartbeat?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           status: string
           version?: string | null
         }
         Update: {
           agent_id?: string
           last_heartbeat?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           status?: string
           version?: string | null
         }
@@ -76,6 +78,7 @@ export type Database = {
           quote_at: string
           signature: string
         }
+        ComputedFields: never
         Insert: {
           dedup_key: string
           first_seen: string
@@ -103,11 +106,12 @@ export type Database = {
           id: string
           is_acknowledged: boolean
           market_type: string
-          outcomes: Json
+          outcomes: NonNullable<Json>
           required_total_stake: number
           tier: string
           total_arb_percent: number
         }
+        ComputedFields: never
         Insert: {
           book_margin_pct?: number
           created_at?: string
@@ -118,7 +122,7 @@ export type Database = {
           id?: string
           is_acknowledged?: boolean
           market_type: string
-          outcomes: Json
+          outcomes: NonNullable<Json>
           required_total_stake: number
           tier?: string
           total_arb_percent: number
@@ -133,7 +137,7 @@ export type Database = {
           id?: string
           is_acknowledged?: boolean
           market_type?: string
-          outcomes?: Json
+          outcomes?: NonNullable<Json>
           required_total_stake?: number
           tier?: string
           total_arb_percent?: number
@@ -148,6 +152,7 @@ export type Database = {
           last_updated: string
           pending_returns: number
         }
+        ComputedFields: never
         Insert: {
           account_label: string
           balance?: number
@@ -170,7 +175,7 @@ export type Database = {
           arb_id: string | null
           bet_type: string
           bookmaker: string
-          details: Json
+          details: NonNullable<Json>
           id: string
           logged_at: string
           odds: number | null
@@ -178,12 +183,13 @@ export type Database = {
           result: string | null
           stake: number | null
         }
+        ComputedFields: never
         Insert: {
           account_label: string
           arb_id?: string | null
           bet_type: string
           bookmaker: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           logged_at?: string
           odds?: number | null
@@ -196,7 +202,7 @@ export type Database = {
           arb_id?: string | null
           bet_type?: string
           bookmaker?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
           logged_at?: string
           odds?: number | null
@@ -227,6 +233,7 @@ export type Database = {
           total_legs: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           arb_id?: string | null
           created_at?: string
@@ -269,6 +276,7 @@ export type Database = {
           is_active: boolean
           label: string | null
         }
+        ComputedFields: never
         Insert: {
           bookmaker: string
           created_at?: string
@@ -294,6 +302,7 @@ export type Database = {
           providers: string[]
           ran_at: string
         }
+        ComputedFields: never
         Insert: {
           arbs_detected?: number
           duration_ms?: number
@@ -315,12 +324,12 @@ export type Database = {
       executions: {
         Row: {
           arb_id: string | null
-          calculated_stakes: Json
+          calculated_stakes: NonNullable<Json>
           created_at: string
           created_by: string | null
           current_arb_percent: number
           current_edge_pct: number
-          current_odds: Json
+          current_odds: NonNullable<Json>
           dedup_key: string | null
           detected_at: string
           error_message: string | null
@@ -329,21 +338,22 @@ export type Database = {
           market_type: string
           min_edge_pct: number
           original_arb_percent: number
-          original_odds: Json
+          original_odds: NonNullable<Json>
           status: string
           total_stake: number
           updated_at: string
           user_outcome: string | null
           verified_at: string
         }
+        ComputedFields: never
         Insert: {
           arb_id?: string | null
-          calculated_stakes?: Json
+          calculated_stakes?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           current_arb_percent?: number
           current_edge_pct?: number
-          current_odds?: Json
+          current_odds?: NonNullable<Json>
           dedup_key?: string | null
           detected_at: string
           error_message?: string | null
@@ -352,7 +362,7 @@ export type Database = {
           market_type: string
           min_edge_pct?: number
           original_arb_percent?: number
-          original_odds?: Json
+          original_odds?: NonNullable<Json>
           status?: string
           total_stake?: number
           updated_at?: string
@@ -361,12 +371,12 @@ export type Database = {
         }
         Update: {
           arb_id?: string | null
-          calculated_stakes?: Json
+          calculated_stakes?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           current_arb_percent?: number
           current_edge_pct?: number
-          current_odds?: Json
+          current_odds?: NonNullable<Json>
           dedup_key?: string | null
           detected_at?: string
           error_message?: string | null
@@ -375,7 +385,7 @@ export type Database = {
           market_type?: string
           min_edge_pct?: number
           original_arb_percent?: number
-          original_odds?: Json
+          original_odds?: NonNullable<Json>
           status?: string
           total_stake?: number
           updated_at?: string
@@ -399,17 +409,18 @@ export type Database = {
           event_key: string
           event_name: string
           market_type: string
-          outcomes: Json
+          outcomes: NonNullable<Json>
           sport: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bookmaker_count?: number
           event_date: string
           event_key: string
           event_name: string
           market_type: string
-          outcomes?: Json
+          outcomes?: NonNullable<Json>
           sport: string
           updated_at?: string
         }
@@ -419,7 +430,7 @@ export type Database = {
           event_key?: string
           event_name?: string
           market_type?: string
-          outcomes?: Json
+          outcomes?: NonNullable<Json>
           sport?: string
           updated_at?: string
         }
@@ -431,18 +442,19 @@ export type Database = {
           commenced_at: string | null
           created_at: string
           event_date: string
-          external_ids: Json
+          external_ids: NonNullable<Json>
           home_team: string
           id: string
           is_completed: boolean
           sport: string
         }
+        ComputedFields: never
         Insert: {
           away_team: string
           commenced_at?: string | null
           created_at?: string
           event_date: string
-          external_ids?: Json
+          external_ids?: NonNullable<Json>
           home_team: string
           id?: string
           is_completed?: boolean
@@ -453,7 +465,7 @@ export type Database = {
           commenced_at?: string | null
           created_at?: string
           event_date?: string
-          external_ids?: Json
+          external_ids?: NonNullable<Json>
           home_team?: string
           id?: string
           is_completed?: boolean
@@ -474,6 +486,7 @@ export type Database = {
           status: string
           title: string | null
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           channel?: string
@@ -516,6 +529,7 @@ export type Database = {
           telegram_chat_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_label: string
           auto_stake_enabled?: boolean
@@ -566,6 +580,7 @@ export type Database = {
           total_staked: number
           winning_outcome: string | null
         }
+        ComputedFields: never
         Insert: {
           arb_id?: string | null
           away_score?: number | null
@@ -623,6 +638,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -656,6 +672,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -688,7 +705,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_operator: { Args: never; Returns: boolean }
+      is_operator: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "operator" | "user"
