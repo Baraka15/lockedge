@@ -8,13 +8,12 @@ import { runPollCycle } from "@/lib/engine.server";
  * the dashboard sees fresh opportunities at sub-minute resolution.
  *
  * When POLL_SECRET is set, callers must send `Authorization: Bearer <secret>`.
- * Leaving it unset keeps the endpoint open (dev / initial setup only).
+ * Signed-in app sessions are also accepted, even without a scheduler secret.
  */
 async function unauthorized(request: Request): Promise<Response | null> {
   const secret = process.env.POLL_SECRET;
-  if (!secret) return null;
   const header = request.headers.get("authorization") ?? "";
-  if (header === `Bearer ${secret}`) return null;
+  if (secret && header === `Bearer ${secret}`) return null;
   // Signed-in dashboard users may trigger a scan with their session token.
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (token) {
@@ -51,19 +50,23 @@ export const Route = createFileRoute("/api/public/poll")({
         } while (Date.now() - started < maxRuntimeMs);
 
         const totalArbs = runs.reduce((s, r) => s + r.arbsDetected, 0);
+        const error = runs.find(r => r.error)?.error;
         return Response.json({
-          ok: true,
+          ok: !error,
+          error,
           cycles: runs.length,
           totalArbsDetected: totalArbs,
           totalDurationMs: Date.now() - started,
-        });
+        }, { status: error ? 503 : 200, headers: { "Cache-Control": "no-store" } });
       },
       GET: async ({ request }) => {
         const denied = await unauthorized(request);
         if (denied) return denied;
         // Allow manual triggering / health probe via GET
         const result = await runPollCycle();
-        return Response.json({ ok: true, ...result });
+        return Response.json({ ok: !result.error, ...result }, {
+          status: result.error ? 503 : 200, headers: { "Cache-Control": "no-store" },
+        });
       },
 
     },

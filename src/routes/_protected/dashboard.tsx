@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Activity, AlertTriangle, Lock, LogOut, RefreshCw, Shield, Zap } from "lucide-react";
-import { describeNetworkError, fetchJson } from "@/lib/net";
+import { describeNetworkError } from "@/lib/net";
+import { useDashboardData, triggerAuthenticatedScan } from "@/hooks/useDashboardData";
 import { Button } from "@/components/ui/button";
 import { ArbCard } from "@/components/ArbCard";
 import { ProfitGapTracker } from "@/components/ProfitGapTracker";
@@ -29,11 +29,6 @@ export const Route = createFileRoute("/_protected/dashboard")({
   component: Dashboard,
 });
 
-interface EngineStatus {
-  running: boolean;
-  lastPollAt: string | null;
-  arbsDetectedTotal: number;
-}
 interface LiveEventOutcome {
   name: string;
   bestPrice: number;
@@ -83,30 +78,11 @@ function Dashboard() {
       });
   }, [navigate]);
 
-  const statusQuery = useQuery<EngineStatus>({
-    queryKey: ["engine-status"],
-    queryFn: () => fetchJson<EngineStatus>("/api/engine-status"),
-    refetchInterval: 5000,
-    retry: 1,
-  });
+  const { statusQuery, liveEventsQuery, settlementQuery, scanQuery } = useDashboardData(now);
+  const liveEvents = (liveEventsQuery.data?.events ?? []) as unknown as LiveEvent[];
+  const settlementArbs = (settlementQuery.data?.arbs ?? []) as unknown as SettlementArb[];
 
-  const liveEventsQuery = useQuery<{ ok: boolean; events: LiveEvent[] }>({
-    queryKey: ["live-events"],
-    queryFn: () => fetchJson<{ ok: boolean; events: LiveEvent[] }>("/api/live-events"),
-    refetchInterval: 5000,
-    retry: 1,
-  });
-  const liveEvents = liveEventsQuery.data?.events ?? [];
-
-  const settlementQuery = useQuery<{ ok: boolean; arbs: SettlementArb[] }>({
-    queryKey: ["settlement"],
-    queryFn: () => fetchJson<{ ok: boolean; arbs: SettlementArb[] }>("/api/settlement"),
-    refetchInterval: 15000,
-    retry: 1,
-  });
-  const settlementArbs = settlementQuery.data?.arbs ?? [];
-
-  const connectionError = [arbError, hourly.error, statusQuery.error, liveEventsQuery.error, settlementQuery.error]
+  const connectionError = [arbError, hourly.error, statusQuery.error, liveEventsQuery.error, settlementQuery.error, scanQuery.error]
     .filter(Boolean)
     .map((e) => describeNetworkError(e))[0];
 
@@ -114,12 +90,9 @@ function Dashboard() {
     setScanning(true);
     try {
       // A full multi-bookmaker scan can take up to a minute.
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      await fetchJson<{ ok: boolean }>("/api/public/poll", {
-        timeoutMs: 90_000,
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
+      // Reuse the in-flight browser scan rather than start an overlapping request.
+      if (scanQuery.isFetching) await scanQuery.refetch({ throwOnError: true, cancelRefetch: false });
+      else await triggerAuthenticatedScan();
       toast.success("Scan complete");
     } catch (err) {
       toast.error(`Scan failed: ${describeNetworkError(err)}`);
@@ -150,6 +123,7 @@ function Dashboard() {
   const lastPollSeconds = statusQuery.data?.lastPollAt
     ? Math.max(0, Math.round((now - new Date(statusQuery.data.lastPollAt).getTime()) / 1000))
     : null;
+  const engineRunning = lastPollSeconds !== null && lastPollSeconds < 90 && !statusQuery.data?.error;
 
   return (
     <div className="min-h-screen bg-background">
@@ -200,8 +174,8 @@ function Dashboard() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile
             label="Engine"
-            value={statusQuery.data?.running ? "Running" : "Idle"}
-            tone={statusQuery.data?.running ? "ok" : "warn"}
+            value={statusQuery.error ? "Unavailable" : scanning || scanQuery.isFetching ? "Scanning" : engineRunning ? "Running" : statusQuery.isPending ? "Connecting" : statusQuery.data?.error ? "Degraded" : "Idle"}
+            tone={engineRunning ? "ok" : "warn"}
             icon={<Activity className="h-4 w-4" />}
           />
           <StatTile
@@ -222,6 +196,8 @@ function Dashboard() {
             tone="ok"
           />
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">Live refresh every 3 seconds. Automatic scans recover while this page is open; a scheduler is required for alerts when it is closed.</p>
+        {statusQuery.data?.error && <p role="alert" className="mt-2 text-sm text-destructive">Latest scan failed: {statusQuery.data.error}</p>}
 
         <section className="mt-6 border-y border-border py-5">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">

@@ -1,18 +1,17 @@
 import type { ArbOpportunity, NormalizedOdds } from "../odds/types";
 
-export const MIN_KICKOFF_LEAD_MS = 60 * 60 * 1000;
-export const MIN_STABILITY_MS = 60 * 1000;
 export const MAX_OBSERVATION_GAP_MS = 30 * 1000;
+export const IN_PLAY_WINDOW_MS = 120 * 60 * 1000;
 
-export function isLongTermQuote(quote: NormalizedOdds, now: number): boolean {
+export function isEligibleQuote(quote: NormalizedOdds, now: number): boolean {
   const kickoff = Date.parse(quote.eventDate);
-  return Number.isFinite(kickoff) && kickoff - now >= MIN_KICKOFF_LEAD_MS &&
+  return Number.isFinite(kickoff) && kickoff >= now - IN_PLAY_WINDOW_MS &&
     Number.isFinite(quote.fetchedAt) && quote.fetchedAt <= now && now - quote.fetchedAt <= MAX_OBSERVATION_GAP_MS;
 }
 
 type Candidate = Pick<ArbOpportunity, "tier" | "outcomes" | "dedupKey">;
 export function stabilityCandidate(arb: Candidate, group: NormalizedOdds[], now: number) {
-  if (arb.tier !== "sure" || !group.length || !group.every(q => isLongTermQuote(q, now))) return null;
+  if (arb.tier !== "sure" || !group.length || !group.every(q => isEligibleQuote(q, now))) return null;
   const selected = arb.outcomes.map(leg => group.find(q => q.bookmaker === leg.bookmaker &&
     q.outcomes.some(o => o.name === leg.name && o.price === leg.odds)));
   if (selected.some(q => !q)) return null;

@@ -70,6 +70,22 @@ export type Database = {
         }
         Relationships: []
       }
+      alert_delivery_claims: {
+        Row: {
+          claimed_at: string
+          delivery_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at: string
+          delivery_key: string
+        }
+        Update: {
+          claimed_at?: string
+          delivery_key?: string
+        }
+        Relationships: []
+      }
       arb_stability_observations: {
         Row: {
           dedup_key: string
@@ -513,6 +529,37 @@ export type Database = {
         }
         Relationships: []
       }
+      phone_alert_devices: {
+        Row: {
+          enabled: boolean
+          last_error: string | null
+          min_value_edge: number
+          token: string
+          updated_at: string
+          user_id: string
+          value_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          last_error?: string | null
+          min_value_edge?: number
+          token: string
+          updated_at?: string
+          user_id: string
+          value_enabled?: boolean
+        }
+        Update: {
+          enabled?: boolean
+          last_error?: string | null
+          min_value_edge?: number
+          token?: string
+          updated_at?: string
+          user_id?: string
+          value_enabled?: boolean
+        }
+        Relationships: []
+      }
       risk_settings: {
         Row: {
           account_label: string
@@ -632,11 +679,13 @@ export type Database = {
           last_error: string | null
           last_sent_at: string | null
           min_edge_pct: number
+          min_value_edge: number
           setup_completed_at: string | null
           telegram_bot_token: string | null
           telegram_chat_id: string | null
           updated_at: string
           user_id: string
+          value_enabled: boolean
         }
         ComputedFields: never
         Insert: {
@@ -645,11 +694,13 @@ export type Database = {
           last_error?: string | null
           last_sent_at?: string | null
           min_edge_pct?: number
+          min_value_edge?: number
           setup_completed_at?: string | null
           telegram_bot_token?: string | null
           telegram_chat_id?: string | null
           updated_at?: string
           user_id: string
+          value_enabled?: boolean
         }
         Update: {
           created_at?: string
@@ -657,11 +708,13 @@ export type Database = {
           last_error?: string | null
           last_sent_at?: string | null
           min_edge_pct?: number
+          min_value_edge?: number
           setup_completed_at?: string | null
           telegram_bot_token?: string | null
           telegram_chat_id?: string | null
           updated_at?: string
           user_id?: string
+          value_enabled?: boolean
         }
         Relationships: []
       }
@@ -687,11 +740,111 @@ export type Database = {
         }
         Relationships: []
       }
+      value_observations: {
+        Row: {
+          dedup_key: string
+          first_seen: string
+          last_seen: string
+          quote_at: string
+          signature: string
+        }
+        ComputedFields: never
+        Insert: {
+          dedup_key: string
+          first_seen: string
+          last_seen: string
+          quote_at: string
+          signature: string
+        }
+        Update: {
+          dedup_key?: string
+          first_seen?: string
+          last_seen?: string
+          quote_at?: string
+          signature?: string
+        }
+        Relationships: []
+      }
+      value_opportunities: {
+        Row: {
+          bookmaker: string
+          dedup_key: string
+          edge_pct: number
+          event_date: string
+          event_name: string
+          expires_at: string
+          fair_probability: number
+          first_seen: string
+          market_type: string
+          odds: number
+          reference_count: number
+          reference_spread: number
+          selection: string
+          signature: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bookmaker: string
+          dedup_key: string
+          edge_pct: number
+          event_date: string
+          event_name: string
+          expires_at: string
+          fair_probability: number
+          first_seen: string
+          market_type: string
+          odds: number
+          reference_count: number
+          reference_spread: number
+          selection: string
+          signature: string
+          verified_at: string
+        }
+        Update: {
+          bookmaker?: string
+          dedup_key?: string
+          edge_pct?: number
+          event_date?: string
+          event_name?: string
+          expires_at?: string
+          fair_probability?: number
+          first_seen?: string
+          market_type?: string
+          odds?: number
+          reference_count?: number
+          reference_spread?: number
+          selection?: string
+          signature?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
+      value_scan_state: {
+        Row: {
+          id: boolean
+          observed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          observed_at: string
+        }
+        Update: {
+          id?: boolean
+          observed_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      claim_opportunity_alert: {
+        Args: { delivery_key: string }
+        Returns: boolean
+      }
       confirm_long_term_arbs: {
         Args: { candidates: Json; observed_at: string }
         Returns: {
@@ -706,6 +859,41 @@ export type Database = {
         Returns: boolean
       }
       is_operator: { Args: Record<PropertyKey, never>; Returns: boolean }
+      persist_value_scan: {
+        Args: { candidates: Json; scan_at: string }
+        Returns: {
+          bookmaker: string
+          dedup_key: string
+          edge_pct: number
+          event_date: string
+          event_name: string
+          expires_at: string
+          fair_probability: number
+          first_seen: string
+          market_type: string
+          odds: number
+          reference_count: number
+          reference_spread: number
+          selection: string
+          signature: string
+          verified_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "value_opportunities"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      register_phone_device: {
+        Args: {
+          device_token: string
+          minimum_edge: number
+          owner_id: string
+          value_opt_in: boolean
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "operator" | "user"

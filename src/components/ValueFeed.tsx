@@ -79,8 +79,8 @@ export function ValueFeed({ now }: { now: number }) {
         <span className="text-xs text-muted-foreground">Fair-market estimates · not sure bets</span>
       </div>
       <p className="text-sm text-muted-foreground">
-        Prices compared with at least two other bookmakers, with bookmaker margin removed. Exact
-        reference prices must hold for two minutes. Ranked by estimated edge, agreement and observed
+        Prices compared with at least two other bookmakers, with bookmaker margin removed. Shown
+        immediately when qualified. Ranked by estimated edge, agreement and observed
         duration. No guaranteed return or fixed placement window.
       </p>
       {query.error ? (
@@ -153,7 +153,7 @@ function ValueCard({ row, now }: { row: ValueRow; now: number }) {
       <p className="text-xs tabular-nums text-muted-foreground">
         Observed hold{" "}
         {Math.max(
-          120,
+          0,
           Math.floor((Date.parse(row.verified_at) - Date.parse(row.first_seen)) / 1000),
         )}
         s · Quote expiry estimate {seconds}s · reference disagreement{" "}

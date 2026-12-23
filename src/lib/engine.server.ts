@@ -6,7 +6,7 @@ import { fetchTheOddsApi } from "./odds/providers/theoddsapi-provider.server";
 import { fetchAllAfricanOddsAsRaw } from "./odds/scrapers";
 import { notify, notifySubscribers } from "./notifications.server";
 import { matchPageUrl } from "./arb/bookmaker-links";
-import { isLongTermQuote, stabilityCandidate } from "./arb/long-term";
+import { isEligibleQuote, stabilityCandidate } from "./arb/long-term";
 import { scanValues, alertValues } from "./value/scanner.server";
 import type { ValueRow } from "./value/model";
 import { sendOpportunityPush } from "./phone/push.server";
@@ -64,6 +64,7 @@ export async function runPollCycle(): Promise<PollResult> {
     providers.push(...providerOrder);
     const results = await Promise.all(tasks);
     const raw = results.flat();
+    if (!raw.length) throw new Error("No live odds sources responded with usable prices");
     if (hasRealKey) {
       const idx = providerOrder.indexOf("theoddsapi");
       const realCount = idx >= 0 ? results[idx].length : 0;
@@ -72,9 +73,9 @@ export async function runPollCycle(): Promise<PollResult> {
 
     const normalized = raw.map(normalizeOdds);
 
-    // Long-term mode: fresh pre-match quotes, kickoff at least one hour away.
+    // Fresh upcoming and in-play quotes qualify immediately; no hold period.
     const nowMs = Date.now();
-    const upcoming = normalized.filter((n) => isLongTermQuote(n, nowMs));
+    const upcoming = normalized.filter((n) => isEligibleQuote(n, nowMs));
 
     // Dedupe per (bookmaker, event, market, outcome) — keep latest fetch.
     const dedupMap = new Map<string, typeof upcoming[number]>();
@@ -131,16 +132,8 @@ export async function runPollCycle(): Promise<PollResult> {
     try { valueRows = await scanValues(groups, Date.now()); } catch (e) { console.error("[value] scan unavailable", e); }
     const candidates = detectArbs(groups, totalInvestment);
     const observedAt = Date.now();
-    const observations = candidates.flatMap(a => {
-      const candidate = stabilityCandidate(a, groups.get(a.dedupKey) ?? [], observedAt);
-      return candidate ? [candidate] : [];
-    });
-    const { data: confirmed, error: stabilityError } = await supabaseAdmin.rpc("confirm_long_term_arbs", {
-      candidates: observations, observed_at: new Date(observedAt).toISOString(),
-    });
-    if (stabilityError) throw new Error("Long-term stability verification unavailable");
-    const confirmedKeys = new Set((confirmed ?? []).map(r => r.dedup_key));
-    const arbs = candidates.filter(a => a.tier === "sure" && confirmedKeys.has(a.dedupKey));
+    const arbs = candidates.filter(a =>
+      stabilityCandidate(a, groups.get(a.dedupKey) ?? [], observedAt) !== null);
     arbsDetected = arbs.length;
 
     for (const a of arbs) {
@@ -288,7 +281,7 @@ export async function runPollCycle(): Promise<PollResult> {
                 `Market: ${a.marketType}`,
                 `Arb: ${a.totalArbPercent.toFixed(2)}% (edge +${edgePct.toFixed(2)}%)`,
                 `Total stake: ${Math.round(a.requiredTotalStake).toLocaleString()}`,
-                "Edge confirmed for at least 60 seconds; kickoff at least one hour away.",
+                "Detected from fresh bookmaker quotes; revalidate before placing.",
                 "",
                 ...legs,
                 "",

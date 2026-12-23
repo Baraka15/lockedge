@@ -1,6 +1,6 @@
 import type { NormalizedOdds } from "../odds/types";
+import { isEligibleQuote, IN_PLAY_WINDOW_MS } from "../arb/long-term";
 
-export const VALUE_HOLD_MS = 120_000;
 export const VALUE_QUOTE_MS = 30_000;
 const BOOKS = new Set([
   "betpawa",
@@ -46,7 +46,7 @@ export function valueFresh(q: NormalizedOdds, now: number) {
     Number.isFinite(q.fetchedAt) &&
     q.fetchedAt <= now &&
     now - q.fetchedAt <= VALUE_QUOTE_MS &&
-    Date.parse(q.eventDate) - now >= 3_600_000
+    isEligibleQuote(q, now)
   );
 }
 /** Leave target bookmaker out, remove each reference's overround, then normalise median probabilities.
@@ -164,6 +164,6 @@ export function verifyValueRow(row: ValueRow | null, originalOdds: number, now: 
     Date.parse(row.expires_at) > now &&
     Date.parse(row.verified_at) <= now &&
     now - Date.parse(row.verified_at) <= VALUE_QUOTE_MS &&
-    Date.parse(row.event_date) - now >= 3_600_000
+    Date.parse(row.event_date) >= now - IN_PLAY_WINDOW_MS
   );
 }

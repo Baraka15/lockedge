@@ -19,7 +19,7 @@ export async function scanValues(groups: Map<string, NormalizedOdds[]>, now: num
 export async function alertValues(rows: ValueRow[]) {
   for (const row of rows) {
     const title = `VALUE ESTIMATE +${row.edge_pct.toFixed(1)}%`;
-    const body = `${row.event_name}\n${row.selection} @ ${row.odds.toFixed(2)} — ${row.bookmaker}\nEstimated fair odds ${(1 / row.fair_probability).toFixed(2)} (${(row.fair_probability * 100).toFixed(1)}% market estimate). ${row.reference_count} independent reference books.\nExact prices observed for at least 120 seconds. Not a sure bet; your stake can be lost. Place manually.`;
+    const body = `${row.event_name}\n${row.selection} @ ${row.odds.toFixed(2)} — ${row.bookmaker}\nEstimated fair odds ${(1 / row.fair_probability).toFixed(2)} (${(row.fair_probability * 100).toFixed(1)}% market estimate). ${row.reference_count} independent reference books.\nDetected from fresh prices, without a waiting period. Not a sure bet; your stake can be lost. Place manually.`;
     await sendOpportunityPush({
       kind: "value",
       key: row.dedup_key,

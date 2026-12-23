@@ -34,11 +34,11 @@ describe("conservative value estimates", () => {
     expect(scan([quote("betpawa", 2.25), quote("betika")])).toHaveLength(0);
     expect(scan([quote("betpawa", 2.25), quote("betika"), quote("betika")])).toHaveLength(0);
   });
-  it("excludes stale, future-dated, in-play and disabled source quotes", () => {
+  it("excludes stale, future-dated, old events and disabled source quotes", () => {
     for (const change of [
       { fetchedAt: now - 30_001 },
       { fetchedAt: now + 1 },
-      { eventDate: new Date(now + 3_599_999).toISOString() },
+      { eventDate: new Date(now - 7_200_001).toISOString() },
       { bookmaker: "sportybet" },
     ])
       expect(
@@ -59,6 +59,13 @@ describe("conservative value estimates", () => {
       0,
     );
   });
+  it("finds imminent and in-play value estimates on the first fresh scan", () => {
+    for (const offset of [10_000, -60_000]) {
+      const quotes = [quote("betpawa", 2.25), quote("betika"), quote("22bet")]
+        .map(q => ({ ...q, eventDate: new Date(now + offset).toISOString() }));
+      expect(scan(quotes).some(q => q.bookmaker === "betpawa")).toBe(true);
+    }
+  });
   it("changes observation signature when target or reference odds change", () => {
     const before = scan([quote("betpawa", 2.25), quote("betika"), quote("22bet")])[0]!;
     const after = scan([quote("betpawa", 2.26), quote("betika"), quote("22bet")])[0]!;
@@ -68,7 +75,7 @@ describe("conservative value estimates", () => {
     const q = scan([quote("betpawa", 2.25), quote("betika"), quote("22bet")])[0]!;
     const row: ValueRow = {
       ...q,
-      first_seen: new Date(now - 120_000).toISOString(),
+      first_seen: new Date(now).toISOString(),
       verified_at: new Date(now).toISOString(),
       expires_at: new Date(now + 30_000).toISOString(),
     };

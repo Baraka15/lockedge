@@ -22,6 +22,13 @@
       "when": 1792294686664,
       "tag": "0002_restrict_stability_observation_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798006056265,
+      "tag": "0003_immediate_value_phone_alerts",
+      "breakpoints": true
     }
   ]
 }

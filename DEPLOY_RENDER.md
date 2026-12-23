@@ -51,7 +51,7 @@ Then verify in your project:
 | Node version | 22 (`NODE_VERSION`) |
 
 The build reads `DEPLOY_TARGET=node-server` (already set in `render.yaml`) and
-produces a standard Node server at `dist/server/index.mjs`, which `npm run start`
+produces a standard Node server at `.output/server/index.mjs`, which `npm run start`
 launches on Render's `PORT`. Nothing in the runtime depends on Lovable Cloud —
 all backend access goes through `@supabase/supabase-js` and the environment
 variables below.
@@ -155,7 +155,7 @@ and it never automates bookmaker sites.
 
 The separate value feed does not replace sure bets. It uses leave-one-bookmaker-out
 median no-margin probabilities from at least two other complete H2H markets,
-requires at least two minutes of exact-price observations with no gap over 30s,
+publishes immediately on a fresh qualifying scan without an exact-price waiting period,
 and excludes disagreement, stale quotes and implausibly large price outliers.
 The 30-second countdown is quote freshness, not a guarantee of odds availability.
 It is not a trained predictive model, and neither returns nor opportunity volume
@@ -201,3 +201,34 @@ notifications and opens your own dashboard on a tap. Repeated same-opportunity
 alerts are limited to one claim per recipient/channel per ten minutes; failed
 sends are visible as delivery errors and are not tight-loop retried. Quotes
 remain visible and update even when duplicate alerts are suppressed.
+
+## 10. Immediate live scanning and connection recovery
+
+Arbs no longer wait for 60 seconds of stability or a one-hour kickoff lead.
+Value estimates no longer wait two minutes for exact reference prices. Upcoming
+and in-play events (up to two hours after kickoff) qualify while quotes remain
+fresh; matching, independent references and price-quality checks stay enforced.
+Telegram and phone value alerts still require opt-in; duplicate-alert cooldowns
+remain in place and never delay the first qualifying alert.
+
+For a database with the value schema already installed, apply
+`db/immediate-value.sql` (safe to reapply) to replace the old persistence function.
+For one without that schema, apply the updated `db/value-phone.sql` once instead.
+Do not edit or replay historical migrations that already ran.
+
+Deploy the latest commit on the existing Render service. Browser reads now use
+the signed-in data client for scan history, live events and settlements, with
+three-second refresh and scan-completion invalidation. A visible dashboard
+starts authenticated single scan cycles when the latest run is over 20 seconds
+old. This is a recovery path, not a replacement for the scheduler when the app
+is closed. Set the scheduler URL to the actual Render service URL, not the
+Lovable deployment. The scheduler's POLL_SECRET must match Render's private
+POLL_SECRET; signed-in dashboard users instead send their own session token.
+
+Confirm the browser VITE_SUPABASE_URL and server SUPABASE_URL refer to the SAME
+active project, and that both publishable keys and the server service-role key
+belong to it. Do not copy keys from the Lovable Cloud project if Render uses a
+different user-owned project. Check Render logs for data-service errors and
+`[engine]` scan results. The status endpoint now reports read failures instead
+of disguising them as Idle with a blank last poll. No app can display live odds
+when its data service or enabled odds sources are unreachable.
