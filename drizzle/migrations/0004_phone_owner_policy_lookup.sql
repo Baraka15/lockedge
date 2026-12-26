@@ -1,0 +1,1 @@
+ALTER POLICY phone_owner_read ON public.phone_alert_devices USING ((SELECT auth.uid())=user_id); ALTER POLICY phone_owner_delete ON public.phone_alert_devices USING ((SELECT auth.uid())=user_id);

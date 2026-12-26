@@ -232,3 +232,15 @@ different user-owned project. Check Render logs for data-service errors and
 `[engine]` scan results. The status endpoint now reports read failures instead
 of disguising them as Idle with a blank last poll. No app can display live odds
 when its data service or enabled odds sources are unreachable.
+
+### Verified Render blocker
+
+At `https://lockedge.onrender.com`, the public auth settings request succeeded
+and allowed that origin, but a read of `public.engine_runs` returned HTTP 404
+with `PGRST205` (table missing from the schema cache). This is not a confirmed
+CORS failure. The browser bundle targets a separate user-owned data project,
+not this project's Lovable Cloud database. Complete the schema in that selected
+project and check that Render's server variables target that same project.
+If the table already exists there, inspect its schema exposure/cache rather than
+creating a duplicate. This project's newly applied migrations do not migrate
+that separate project. Signed-in Render dashboard verification remains pending.
